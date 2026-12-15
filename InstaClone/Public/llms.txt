@@ -1,0 +1,43 @@
+# Instagram (InstaClone)
+
+> A modern, responsive Instagram web clone built with React 19 and Vite for sharing photos, stories, exploring trending creators, and managing user profiles.
+
+## Overview
+
+InstaClone is a full-featured social media web application modeled after Instagram Web. It provides a responsive multi-column layout with dark and light themes, interactive media feeds, ephemeral stories, real-time search and discovery, and rich user profile management.
+
+## Key Features
+
+- **Home Feed**: Browse photo and video posts with author headers, timestamps, locations, captions, hashtags, double-tap/click likes, real-time comments, bookmarking/saving, and link sharing.
+- **Stories**: Horizontal story carousel with gradient rings for unviewed stories, quick story upload, and a fullscreen story viewer with segmented progress bars, keyboard controls, pause/play, mute/unmute, and reactions.
+- **Explore & Search**: Discover trending posts in a responsive grid and search users, hashtags, and captions via `/explore` and `/explore?q={search_term_string}`.
+- **User Profiles**: View profile headers, verified badges, bio and external links, live post/follower/following counts, story highlights, and tabbed grids for Posts, Saved, and Tagged media, plus profile editing.
+- **Media Uploads**: Create new posts via device upload, presets, or image URLs with custom captions, locations, and hashtags that immediately update the feed.
+
+## Public Routes
+
+- `/` — Home Feed & Stories
+- `/explore` — Explore Grid & Search (`/explore?q={search_term_string}`)
+- `/login` — Sign in to an existing account
+- `/register` — Create a new account
+
+### Non-Indexed / Dynamic Routes
+
+- `/oauth2/redirect` — OAuth2 authentication callback (disallowed from crawling)
+- `/api/` — Backend API endpoints (disallowed from crawling)
+- `/story/:id/:tot` — Ephemeral fullscreen story viewer (`noindex`)
+
+## Tech Stack
+
+- **Frontend Framework**: React 19 (`react`, `react-dom`)
+- **Build Tool**: Vite 8 (`@vitejs/plugin-react`)
+- **Routing**: React Router DOM 7 (`react-router-dom`)
+- **HTTP Client**: Axios
+- **UI & Styling**: Custom Instagram Design System CSS, Bootstrap 5, Bootstrap Icons, Google Fonts (Inter)
+- **3D / Graphics**: Three.js
+- **Code Quality**: ESLint 10 (`eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`)
+
+## Crawling & Indexing
+
+- Sitemap: `/sitemap.xml`
+- Robots Policy: `/robots.txt` (allows standard search engines and AI crawlers on public routes; disallows `/oauth2/redirect` and `/api/`)

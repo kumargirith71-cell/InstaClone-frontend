@@ -1,0 +1,57 @@
+User-agent: *
+Allow: /
+Allow: /explore
+Allow: /login
+Allow: /register
+Disallow: /oauth2/redirect
+Disallow: /api/
+
+User-agent: GPTBot
+Allow: /
+Allow: /explore
+Allow: /login
+Allow: /register
+Disallow: /oauth2/redirect
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /explore
+Allow: /login
+Allow: /register
+Disallow: /oauth2/redirect
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Allow: /explore
+Allow: /login
+Allow: /register
+Disallow: /oauth2/redirect
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /explore
+Allow: /login
+Allow: /register
+Disallow: /oauth2/redirect
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Allow: /explore
+Allow: /login
+Allow: /register
+Disallow: /oauth2/redirect
+Disallow: /api/
+
+User-agent: Applebot-Extended
+Allow: /
+Allow: /explore
+Allow: /login
+Allow: /register
+Disallow: /oauth2/redirect
+Disallow: /api/
+
+Sitemap: /sitemap.xml
