@@ -274,6 +274,8 @@ export function Explore() {
                     src={post.image}
                     alt={post.caption || `Post by @${post.username}`}
                     className="grid-post-img"
+                    loading="lazy"
+                    decoding="async"
                   />
                   <div className="grid-post-overlay" style={{ flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', gap: '24px' }}>

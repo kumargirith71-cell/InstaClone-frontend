@@ -21,6 +21,7 @@ import PostOptionsModal from './components/PostOptionsModal';
 import ToastContainer from './components/ToastContainer';
 import AddHighlightModal from './components/AddHighlightModal';
 import SeoHead from './components/common/SeoHead';
+import { compressImage } from './utils/imageCompress';
 
 export function Profile() {
   const { username: routeUsername } = useParams();
@@ -52,6 +53,7 @@ export function Profile() {
   const [loadingProfile, setLoadingProfile] = useState(false);
 
   const postsRef = useRef(posts);
+  const storyInputRef = useRef(null);
   useEffect(() => {
     postsRef.current = posts;
   }, [posts]);
@@ -120,12 +122,12 @@ export function Profile() {
     }
   };
 
-  const handleAddStoryFromProfile = (e) => {
+  const handleAddStoryFromProfile = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      addNewStory({ file });
-    }
     e.target.value = '';
+    if (!file) return;
+    const compressedFile = await compressImage(file, { maxSize: 1280, quality: 0.85 });
+    await addNewStory({ file: compressedFile });
   };
 
   const handleFollowToggle = async () => {
@@ -288,35 +290,45 @@ export function Profile() {
                     )}
 
                     {isOwnProfile && (
-                      <label
-                        title="Add story"
-                        style={{
-                          position: 'absolute',
-                          bottom: '6px',
-                          right: '6px',
-                          width: '32px',
-                          height: '32px',
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--accent-blue)',
-                          color: '#fff',
-                          border: '3px solid var(--bg-card)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer',
-                          boxShadow: '0 2px 8px rgba(37, 99, 235, 0.35)',
-                          zIndex: 5,
-                          margin: 0,
-                        }}
-                      >
-                        <i className="bi bi-plus" style={{ fontSize: '20px', lineHeight: 1 }}></i>
+                      <>
                         <input
+                          ref={storyInputRef}
                           type="file"
                           accept="image/*"
                           style={{ display: 'none' }}
                           onChange={handleAddStoryFromProfile}
                         />
-                      </label>
+                        <button
+                          type="button"
+                          title="Add story"
+                          aria-label="Add story"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            storyInputRef.current?.click();
+                          }}
+                          style={{
+                            position: 'absolute',
+                            bottom: '6px',
+                            right: '6px',
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '50%',
+                            backgroundColor: 'var(--accent-blue)',
+                            color: '#fff',
+                            border: '3px solid var(--bg-card)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            boxShadow: '0 2px 8px rgba(37, 99, 235, 0.35)',
+                            zIndex: 15,
+                            padding: 0,
+                          }}
+                        >
+                          <i className="bi bi-plus" style={{ fontSize: '20px', lineHeight: 1 }}></i>
+                        </button>
+                      </>
                     )}
                   </>
                 );
@@ -558,7 +570,7 @@ export function Profile() {
                       className="grid-post-item"
                       onClick={() => setSelectedPostDetail(post)}
                     >
-                      <img src={post.image} alt="post" className="grid-post-img" />
+                      <img src={post.image} alt="post" className="grid-post-img" loading="lazy" decoding="async" />
                       <div className="grid-post-overlay">
                         <div className="grid-stat">
                           <NotificationsIcon filled={true} color="#fff" size={18} />
@@ -592,7 +604,7 @@ export function Profile() {
                       className="grid-post-item"
                       onClick={() => setSelectedPostDetail(post)}
                     >
-                      <img src={post.image} alt="saved post" className="grid-post-img" />
+                      <img src={post.image} alt="saved post" className="grid-post-img" loading="lazy" decoding="async" />
                       <div className="grid-post-overlay">
                         <div className="grid-stat">
                           <NotificationsIcon filled={true} color="#fff" size={18} />

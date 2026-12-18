@@ -2,11 +2,13 @@ import { useRef, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from './context/AppContext';
 import { ChevronLeftIcon, ChevronRightIcon } from './components/Icons';
+import { compressImage } from './utils/imageCompress';
 
 export function Stories() {
   const { stories, profile, addNewStory } = useApp();
   const navigate = useNavigate();
   const trackRef = useRef(null);
+  const storyInputRef = useRef(null);
 
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -33,12 +35,12 @@ export function Stories() {
     }
   };
 
-  const handleAddStory = (e) => {
+  const handleAddStory = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      addNewStory({ file });
-    }
     e.target.value = '';
+    if (!file) return;
+    const compressedFile = await compressImage(file, { maxSize: 1280, quality: 0.85 });
+    await addNewStory({ file: compressedFile });
   };
 
   const totalStories = stories ? stories.length : 0;
@@ -102,6 +104,8 @@ export function Stories() {
               onClick={() => {
                 if (hasMyStory && myTargetStory) {
                   navigate(`/story/${myTargetStory.id}/${totalStories}`);
+                } else {
+                  storyInputRef.current?.click();
                 }
               }}
             >
@@ -128,19 +132,27 @@ export function Stories() {
                 )}
               </div>
             </div>
-            <label
+            <input
+              ref={storyInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={handleAddStory}
+            />
+            <button
+              type="button"
               className="story-add-badge"
-              style={{ cursor: 'pointer', margin: 0 }}
+              aria-label="Add story"
               title="Add story"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                storyInputRef.current?.click();
+              }}
+              style={{ zIndex: 10, cursor: 'pointer', padding: 0 }}
             >
               <i className="bi bi-plus" style={{ fontSize: '13px', lineHeight: 1 }}></i>
-              <input
-                type="file"
-                accept="image/*"
-                style={{ display: 'none' }}
-                onChange={handleAddStory}
-              />
-            </label>
+            </button>
           </div>
           <span className="story-username">Your story</span>
         </div>

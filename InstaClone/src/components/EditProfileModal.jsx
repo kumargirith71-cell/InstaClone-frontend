@@ -1,12 +1,20 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { CloseIcon } from './Icons';
 import { userService } from '../services/api';
+import { compressImage } from '../utils/imageCompress';
 
 export const EditProfileModal = () => {
-  const { isEditProfileOpen, setIsEditProfileOpen, profile, updateProfile } = useApp();
+  const { isEditProfileOpen, setIsEditProfileOpen, profile, updateProfile, showToast } = useApp();
   const fileInputRef = useRef(null);
+  const uploadPromiseRef = useRef(null);
+  const uploadSeqRef = useRef(0);
+  const localPreviewRef = useRef('');
+
+  const [localPreviewUrl, setLocalPreviewUrl] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploadError, setUploadError] = useState('');
 
   const [formData, setFormData] = useState({
     name: profile?.name || '',
@@ -15,6 +23,27 @@ export const EditProfileModal = () => {
     website: profile?.website || '',
     profilePic: profile?.profilePic || ''
   });
+
+  const revokeLocalPreview = useCallback(() => {
+    if (localPreviewRef.current) {
+      URL.revokeObjectURL(localPreviewRef.current);
+      localPreviewRef.current = '';
+    }
+  }, []);
+
+  const handleClose = useCallback(() => {
+    uploadSeqRef.current += 1;
+    uploadPromiseRef.current = null;
+    revokeLocalPreview();
+    setLocalPreviewUrl('');
+    setUploading(false);
+    setSaving(false);
+    setUploadError('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    setIsEditProfileOpen(false);
+  }, [revokeLocalPreview, setIsEditProfileOpen]);
 
   useEffect(() => {
     if (isEditProfileOpen && profile) {
@@ -26,8 +55,20 @@ export const EditProfileModal = () => {
         website: profile.website || '',
         profilePic: profile.profilePic || ''
       });
+      setLocalPreviewUrl('');
+      setUploading(false);
+      setSaving(false);
+      setUploadError('');
+      uploadSeqRef.current += 1;
+      uploadPromiseRef.current = null;
+      revokeLocalPreview();
     }
-  }, [isEditProfileOpen, profile]);
+    return () => {
+      uploadSeqRef.current += 1;
+      uploadPromiseRef.current = null;
+      revokeLocalPreview();
+    };
+  }, [isEditProfileOpen, profile, revokeLocalPreview]);
 
   if (!isEditProfileOpen) return null;
 
@@ -38,50 +79,144 @@ export const EditProfileModal = () => {
     }));
   };
 
-  const handleFileUpload = async (e) => {
+  const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    try {
-      setUploading(true);
-      const data = new FormData();
-      data.append('file', file);
-      const res = await userService.uploadAvatar(data);
-      const url = res.data?.profilePic || res.data?.url || '';
-      setFormData(prev => ({ ...prev, profilePic: url }));
-    } catch (err) {
-      console.error('Avatar upload failed', err);
-    } finally {
-      setUploading(false);
+
+    if (!file.type.startsWith('image/')) {
+      const msg = 'Please select a valid image file.';
+      setUploadError(msg);
+      showToast?.(msg);
+      return;
     }
+
+    const seq = ++uploadSeqRef.current;
+    revokeLocalPreview();
+    const previewUrl = URL.createObjectURL(file);
+    localPreviewRef.current = previewUrl;
+    setLocalPreviewUrl(previewUrl);
+    setUploadError('');
+    setUploading(true);
+
+    const uploadTask = (async () => {
+      try {
+        const compressed = await compressImage(file, { maxSize: 400, quality: 0.82 });
+        if (seq !== uploadSeqRef.current) {
+          return { ok: false, cancelled: true };
+        }
+
+        const data = new FormData();
+        data.append('file', compressed);
+        const res = await userService.uploadAvatar(data);
+        if (seq !== uploadSeqRef.current) {
+          return { ok: false, cancelled: true };
+        }
+
+        const url = res.data?.profilePic || res.data?.url || '';
+        if (!url) {
+          throw new Error('Avatar upload returned no URL.');
+        }
+
+        setFormData(prev => ({ ...prev, profilePic: url }));
+        return { ok: true, url };
+      } catch (err) {
+        if (seq !== uploadSeqRef.current) {
+          return { ok: false, cancelled: true };
+        }
+        console.error('Avatar upload failed', err);
+        const msg =
+          err?.response?.data?.message ||
+          (typeof err?.response?.data === 'string' ? err.response.data : null) ||
+          'Failed to upload avatar. Please try again.';
+        setUploadError(msg);
+        showToast?.(msg);
+        revokeLocalPreview();
+        setLocalPreviewUrl('');
+        return { ok: false, error: msg };
+      } finally {
+        if (seq === uploadSeqRef.current) {
+          setUploading(false);
+          if (uploadPromiseRef.current === uploadTask) {
+            uploadPromiseRef.current = null;
+          }
+        }
+      }
+    })();
+
+    uploadPromiseRef.current = uploadTask;
   };
 
   const handleRemovePhoto = () => {
+    uploadSeqRef.current += 1;
+    uploadPromiseRef.current = null;
+    revokeLocalPreview();
+    setLocalPreviewUrl('');
+    setUploading(false);
+    setUploadError('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     setFormData(prev => ({ ...prev, profilePic: '' }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    updateProfile({
-      ...formData,
-      profilePic: formData.profilePic ? formData.profilePic.trim() : ''
-    });
-    setIsEditProfileOpen(false);
+    if (saving) return;
+
+    setSaving(true);
+    try {
+      let resolvedProfilePic = formData.profilePic ? formData.profilePic.trim() : '';
+
+      if (uploadPromiseRef.current) {
+        const uploadResult = await uploadPromiseRef.current;
+        if (!uploadResult?.ok) {
+          if (!uploadResult?.cancelled) {
+            const msg = uploadResult?.error || 'Avatar upload failed. Please try again.';
+            setUploadError(msg);
+          }
+          return;
+        }
+        if (uploadResult.url) {
+          resolvedProfilePic = uploadResult.url.trim();
+        }
+      }
+
+      const saved = await updateProfile({
+        ...formData,
+        profilePic: resolvedProfilePic
+      });
+
+      if (saved) {
+        handleClose();
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
+  const displayedAvatar = localPreviewUrl || formData.profilePic;
+
   return (
-    <div className="modal-overlay" onClick={() => setIsEditProfileOpen(false)}>
+    <div className="modal-overlay" onClick={handleClose}>
       <div
         className="modal-card"
         style={{ width: '90%', maxWidth: '520px', maxHeight: '90vh' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <button style={{ color: 'var(--text-muted)' }} onClick={() => setIsEditProfileOpen(false)}>
+          <button type="button" style={{ color: 'var(--text-muted)' }} onClick={handleClose} disabled={saving}>
             <CloseIcon size={20} />
           </button>
           <span style={{ fontWeight: 600 }}>Edit profile</span>
-          <button className="action-link" style={{ fontSize: '14px', fontWeight: 600 }} onClick={handleSubmit}>
-            Done
+          <button
+            type="button"
+            className="action-link"
+            style={{ fontSize: '14px', fontWeight: 600, opacity: saving ? 0.6 : 1 }}
+            onClick={handleSubmit}
+            disabled={saving}
+          >
+            {saving ? 'Saving…' : 'Done'}
           </button>
         </div>
 
@@ -98,11 +233,17 @@ export const EditProfileModal = () => {
               marginBottom: '20px'
             }}
           >
-            {formData.profilePic ? (
+            {displayedAvatar ? (
               <img
-                src={formData.profilePic}
+                src={displayedAvatar}
                 alt="avatar"
-                style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover' }}
+                style={{
+                  width: '56px',
+                  height: '56px',
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  opacity: uploading ? 0.7 : 1
+                }}
               />
             ) : (
               <div
@@ -129,12 +270,12 @@ export const EditProfileModal = () => {
                   className="btn-primary-blue"
                   style={{ padding: '4px 12px', fontSize: '12px' }}
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
+                  disabled={uploading || saving}
                 >
-                  {uploading ? 'Uploading…' : formData.profilePic ? 'Change photo' : 'Upload photo'}
+                  {uploading ? 'Uploading…' : displayedAvatar ? 'Change photo' : 'Upload photo'}
                 </button>
 
-                {Boolean(formData.profilePic) && (
+                {Boolean(displayedAvatar) && (
                   <button
                     type="button"
                     style={{
@@ -148,6 +289,7 @@ export const EditProfileModal = () => {
                       fontWeight: 500
                     }}
                     onClick={handleRemovePhoto}
+                    disabled={saving}
                   >
                     Remove photo
                   </button>
@@ -162,7 +304,11 @@ export const EditProfileModal = () => {
                 />
               </div>
 
-
+              {uploadError && (
+                <div role="alert" style={{ marginTop: '8px', fontSize: '12px', color: 'var(--like-red)' }}>
+                  {uploadError}
+                </div>
+              )}
             </div>
           </div>
 
@@ -269,12 +415,18 @@ export const EditProfileModal = () => {
             <button
               type="button"
               className="btn-secondary-ig"
-              onClick={() => setIsEditProfileOpen(false)}
+              onClick={handleClose}
+              disabled={saving}
             >
               Cancel
             </button>
-            <button type="submit" className="btn-primary-blue">
-              Save Changes
+            <button
+              type="submit"
+              className="btn-primary-blue"
+              disabled={saving}
+              style={{ opacity: saving ? 0.65 : 1 }}
+            >
+              {saving ? (uploading ? 'Uploading & Saving…' : 'Saving…') : 'Save Changes'}
             </button>
           </div>
         </form>

@@ -122,6 +122,7 @@ export const PostCard = ({ post }) => {
           alt={`Post by ${post.username}`}
           className="post-media-img"
           loading="lazy"
+          decoding="async"
         />
 
         {/* Double-tap animated heart pop */}

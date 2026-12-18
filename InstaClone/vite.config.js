@@ -4,11 +4,28 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   publicDir: 'public',
-  server: {
-    hmr: {
-      overlay: true,
+server: {
+  hmr: {
+    overlay: true,
+  },
+  proxy: {
+    '/api': {
+      target: 'http://localhost:8081',
+      changeOrigin: true,
+      secure: false,
+    },
+    '/oauth2': {
+      target: 'http://localhost:8081',
+      changeOrigin: true,
+      secure: false,
+    },
+    '/login/oauth2': {
+      target: 'http://localhost:8081',
+      changeOrigin: true,
+      secure: false,
     },
   },
+},
   build: {
     rolldownOptions: {
       output: {

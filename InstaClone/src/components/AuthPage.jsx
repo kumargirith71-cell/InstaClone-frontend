@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { authService } from '../services/api';
+import { compressImage } from '../utils/imageCompress';
 import { InstagramLogo, GoogleIcon } from './Icons';
 import ThreeHeroModel from './ThreeHeroModel';
 import SeoHead from './common/SeoHead';
@@ -15,7 +16,16 @@ export const AuthPage = ({ initialMode = 'login' }) => {
     name: '',
     email: '',
     password: '',
+    profilePic: '',
   });
+
+  // Registration Avatar States
+  const [avatarPreview, setAvatarPreview] = useState('');
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
+  const avatarInputRef = useRef(null);
+  const avatarPreviewRef = useRef('');
+  const avatarUploadSeqRef = useRef(0);
 
   // OTP Verification States
   const [otpInput, setOtpInput] = useState('');
@@ -46,6 +56,87 @@ export const AuthPage = ({ initialMode = 'login' }) => {
     }
   }, [cooldown]);
 
+  // Revoke any active registration avatar preview URL on unmount
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewRef.current) {
+        URL.revokeObjectURL(avatarPreviewRef.current);
+        avatarPreviewRef.current = '';
+      }
+    };
+  }, []);
+
+  const clearAvatar = () => {
+    avatarUploadSeqRef.current += 1;
+    if (avatarPreviewRef.current) {
+      URL.revokeObjectURL(avatarPreviewRef.current);
+      avatarPreviewRef.current = '';
+    }
+    setAvatarPreview('');
+    setAvatarUploading(false);
+    setAvatarError('');
+    setFormData((prev) => ({ ...prev, profilePic: '' }));
+    if (avatarInputRef.current) {
+      avatarInputRef.current.value = '';
+    }
+  };
+
+  const handleAvatarChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setAvatarError('Please select a valid image file.');
+      return;
+    }
+
+    const seq = ++avatarUploadSeqRef.current;
+    if (avatarPreviewRef.current) {
+      URL.revokeObjectURL(avatarPreviewRef.current);
+    }
+    const previewUrl = URL.createObjectURL(file);
+    avatarPreviewRef.current = previewUrl;
+    setAvatarPreview(previewUrl);
+    setAvatarError('');
+    setAvatarUploading(true);
+    setFormData((prev) => ({ ...prev, profilePic: '' }));
+
+    try {
+      const compressed = await compressImage(file, { maxSize: 400, quality: 0.82 });
+      if (seq !== avatarUploadSeqRef.current) return;
+
+      const uploadData = new FormData();
+      uploadData.append('file', compressed);
+      const res = await authService.uploadRegistrationAvatar(uploadData);
+      if (seq !== avatarUploadSeqRef.current) return;
+
+      const uploadedUrl = res.data?.profilePic || res.data?.url || '';
+      if (!uploadedUrl) {
+        throw new Error('Avatar upload returned no URL.');
+      }
+      setFormData((prev) => ({ ...prev, profilePic: uploadedUrl }));
+    } catch (err) {
+      if (seq !== avatarUploadSeqRef.current) return;
+      console.error('Registration avatar upload failed:', err);
+      const msg =
+        err.response?.data?.message ||
+        (typeof err.response?.data === 'string' ? err.response?.data : null) ||
+        'Failed to upload profile photo. Please try again.';
+      if (avatarPreviewRef.current) {
+        URL.revokeObjectURL(avatarPreviewRef.current);
+        avatarPreviewRef.current = '';
+      }
+      setAvatarPreview('');
+      setFormData((prev) => ({ ...prev, profilePic: '' }));
+      setAvatarError(msg);
+    } finally {
+      if (seq === avatarUploadSeqRef.current) {
+        setAvatarUploading(false);
+      }
+    }
+  };
+
   const handleChange = (e) => {
     setFormData((prev) => ({
       ...prev,
@@ -56,6 +147,9 @@ export const AuthPage = ({ initialMode = 'login' }) => {
   };
 
   const switchMode = (mode) => {
+    if (!(viewMode === 'register_otp' && mode === 'register')) {
+      clearAvatar();
+    }
     setViewMode(mode);
     setError('');
     setSuccessMsg('');
@@ -111,6 +205,7 @@ export const AuthPage = ({ initialMode = 'login' }) => {
   // -------------------------------------------------------------
   const handleRegisterSendOtp = async (e) => {
     e.preventDefault();
+    if (loading || avatarUploading) return;
     setLoading(true);
     setError('');
 
@@ -154,6 +249,7 @@ export const AuthPage = ({ initialMode = 'login' }) => {
       });
 
       if (res.data && res.data.token) {
+        clearAvatar();
         login(res.data.token, {
           id: res.data.id,
           username: res.data.username,
@@ -626,6 +722,116 @@ export const AuthPage = ({ initialMode = 'login' }) => {
                   onSubmit={handleRegisterSendOtp}
                   style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}
                 >
+                  {/* Optional Registration Profile Photo */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '8px',
+                      marginBottom: '8px',
+                    }}
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      ref={avatarInputRef}
+                      onChange={handleAvatarChange}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      aria-label={avatarPreview || formData.profilePic ? 'Change profile photo' : 'Add Profile Photo'}
+                      style={{
+                        width: '72px',
+                        height: '72px',
+                        borderRadius: '50%',
+                        border: avatarPreview || formData.profilePic
+                          ? '2px solid var(--accent-blue)'
+                          : '1.5px dashed var(--border-color)',
+                        backgroundColor: 'var(--bg-input)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        overflow: 'hidden',
+                        padding: 0,
+                        position: 'relative',
+                        opacity: avatarUploading ? 0.65 : 1,
+                      }}
+                    >
+                      {avatarPreview || formData.profilePic ? (
+                        <img
+                          src={avatarPreview || formData.profilePic}
+                          alt="Profile preview"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                      ) : (
+                        <i
+                          className="bi bi-camera"
+                          style={{ fontSize: '22px', color: 'var(--text-secondary)' }}
+                        ></i>
+                      )}
+                    </button>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px' }}>
+                      <button
+                        type="button"
+                        onClick={() => avatarInputRef.current?.click()}
+                        disabled={avatarUploading}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--accent-blue)',
+                          fontWeight: 600,
+                          cursor: avatarUploading ? 'default' : 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        {avatarUploading
+                          ? 'Uploading photo...'
+                          : avatarPreview || formData.profilePic
+                            ? 'Change'
+                            : 'Add Profile Photo'}
+                      </button>
+
+                      {(avatarPreview || formData.profilePic) && (
+                        <>
+                          <span style={{ color: 'var(--border-color)' }}>•</span>
+                          <button
+                            type="button"
+                            onClick={clearAvatar}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: 'var(--like-red)',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {avatarError && (
+                      <span
+                        role="alert"
+                        style={{
+                          fontSize: '11.5px',
+                          color: 'var(--like-red)',
+                          textAlign: 'center',
+                          lineHeight: '1.3',
+                        }}
+                      >
+                        {avatarError}
+                      </span>
+                    )}
+                  </div>
+
                   <input
                     type="text"
                     name="name"
@@ -702,17 +908,21 @@ export const AuthPage = ({ initialMode = 'login' }) => {
                   <button
                     type="submit"
                     className="btn-primary-blue"
-                    disabled={loading}
+                    disabled={loading || avatarUploading}
                     style={{
                       width: '100%',
                       marginTop: '8px',
                       padding: '8px',
                       fontSize: '13.5px',
                       fontWeight: 600,
-                      opacity: loading ? 0.6 : 1,
+                      opacity: loading || avatarUploading ? 0.6 : 1,
                     }}
                   >
-                    {loading ? 'Sending OTP...' : 'Next (Verify Email)'}
+                    {avatarUploading
+                      ? 'Uploading photo...'
+                      : loading
+                        ? 'Sending OTP...'
+                        : 'Next (Verify Email)'}
                   </button>
                 </form>
 

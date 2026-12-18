@@ -170,6 +170,8 @@ export function ThreeBackground() {
 
     let animId = null;
     let disposed = false;
+    let isScrolling = false;
+    let scrollIdleTimer = null;
     let elapsed = 0;
     let lastFrameTime = null;
 
@@ -187,7 +189,7 @@ export function ThreeBackground() {
     };
 
     const animate = (now) => {
-      if (disposed || document.visibilityState === 'hidden' || prefersReducedMotion) {
+      if (disposed || isScrolling || document.visibilityState === 'hidden' || prefersReducedMotion) {
         animId = null;
         lastFrameTime = null;
         return;
@@ -222,10 +224,27 @@ export function ThreeBackground() {
 
     const startLoop = () => {
       if (disposed || animId !== null) return;
-      if (document.visibilityState === 'hidden' || prefersReducedMotion) return;
+      if (isScrolling || document.visibilityState === 'hidden' || prefersReducedMotion) return;
       lastFrameTime = null;
       animId = requestAnimationFrame(animate);
     };
+
+    const handleScroll = () => {
+      if (disposed || prefersReducedMotion) return;
+      if (!isScrolling) {
+        isScrolling = true;
+        stopLoop();
+      }
+      if (scrollIdleTimer !== null) {
+        clearTimeout(scrollIdleTimer);
+      }
+      scrollIdleTimer = setTimeout(() => {
+        scrollIdleTimer = null;
+        isScrolling = false;
+        startLoop();
+      }, 180);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
 
     const handleResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -271,6 +290,10 @@ export function ThreeBackground() {
     return () => {
       disposed = true;
       stopLoop();
+      if (scrollIdleTimer !== null) {
+        clearTimeout(scrollIdleTimer);
+      }
+      window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibilityChange);

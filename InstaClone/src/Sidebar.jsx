@@ -32,17 +32,110 @@ export function Sidebar() {
 
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef(null);
+  const mobileMoreMenuRef = useRef(null);
+  const mobileMoreTriggerRef = useRef(null);
 
   // Close more menu on click outside
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+      const inDesktop = moreMenuRef.current && moreMenuRef.current.contains(e.target);
+      const inMobileMenu = mobileMoreMenuRef.current && mobileMoreMenuRef.current.contains(e.target);
+      const inMobileTrigger = mobileMoreTriggerRef.current && mobileMoreTriggerRef.current.contains(e.target);
+      if (!inDesktop && !inMobileMenu && !inMobileTrigger) {
         setIsMoreMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
   }, []);
+
+  const handleToggleAppearance = () => {
+    toggleTheme();
+    setIsMoreMenuOpen(false);
+    showToast(`Switched to ${theme === 'dark' ? 'Light' : 'Dark'} mode`);
+  };
+
+  const handleOpenSaved = () => {
+    navigate('/profile');
+    setIsMoreMenuOpen(false);
+  };
+
+  const handleReportProblem = () => {
+    showToast("Report logged. Thank you!");
+    setIsMoreMenuOpen(false);
+  };
+
+  const handleLogout = () => {
+    setIsMoreMenuOpen(false);
+    logout();
+    navigate('/login');
+  };
+
+  const renderMoreMenuItems = (includeThreads) => (
+    <>
+      <button
+        type="button"
+        className="sidebar-item"
+        onClick={handleToggleAppearance}
+      >
+        <div className="sidebar-icon" style={{ width: '20px', height: '20px' }}>
+          {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
+        </div>
+        <span>Switch appearance ({theme === 'dark' ? 'Light' : 'Dark'})</span>
+      </button>
+
+      <button
+        type="button"
+        className="sidebar-item"
+        onClick={handleOpenSaved}
+      >
+        <div className="sidebar-icon" style={{ width: '20px', height: '20px' }}>
+          <BookmarkIcon size={18} />
+        </div>
+        <span>Saved</span>
+      </button>
+
+      {includeThreads && (
+        <a
+          href="https://threads.net"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="sidebar-item"
+          onClick={() => setIsMoreMenuOpen(false)}
+        >
+          <div className="sidebar-icon" style={{ width: '20px', height: '20px' }}>
+            <ThreadsIcon size={18} />
+          </div>
+          <span>Threads</span>
+        </a>
+      )}
+
+      <button
+        type="button"
+        className="sidebar-item"
+        onClick={handleReportProblem}
+      >
+        <div className="sidebar-icon" style={{ width: '20px', height: '20px' }}>
+          <i className="bi bi-exclamation-circle" style={{ fontSize: '16px' }}></i>
+        </div>
+        <span>Report a problem</span>
+      </button>
+
+      <hr style={{ borderColor: 'var(--border-subtle)', margin: '4px 0' }} />
+
+      <button
+        type="button"
+        className="sidebar-item"
+        onClick={handleLogout}
+      >
+        <span>Log out</span>
+      </button>
+    </>
+  );
 
   const isHome = location.pathname === '/';
   const isExplore = location.pathname === '/explore';
@@ -160,79 +253,8 @@ export function Sidebar() {
         <div className="sidebar-footer" ref={moreMenuRef} style={{ position: 'relative' }}>
           {/* More Popup Menu */}
           {isMoreMenuOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: '56px',
-                left: '4px',
-                width: '240px',
-                backgroundColor: 'var(--bg-elevated)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '16px',
-                boxShadow: 'var(--popover-shadow)',
-                padding: '8px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-                zIndex: 200,
-                animation: 'scaleIn 0.15s ease-out'
-              }}
-            >
-              <button
-                className="sidebar-item"
-                style={{ width: '100%', fontSize: '13.5px', padding: '10px 12px' }}
-                onClick={() => {
-                  toggleTheme();
-                  setIsMoreMenuOpen(false);
-                  showToast(`Switched to ${theme === 'dark' ? 'Light' : 'Dark'} mode`);
-                }}
-              >
-                <div className="sidebar-icon" style={{ width: '20px', height: '20px' }}>
-                  {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
-                </div>
-                <span>Switch appearance ({theme === 'dark' ? 'Light' : 'Dark'})</span>
-              </button>
-
-              <button
-                className="sidebar-item"
-                style={{ width: '100%', fontSize: '13.5px', padding: '10px 12px' }}
-                onClick={() => {
-                  navigate('/profile');
-                  setIsMoreMenuOpen(false);
-                }}
-              >
-                <div className="sidebar-icon" style={{ width: '20px', height: '20px' }}>
-                  <BookmarkIcon size={18} />
-                </div>
-                <span>Saved</span>
-              </button>
-
-              <button
-                className="sidebar-item"
-                style={{ width: '100%', fontSize: '13.5px', padding: '10px 12px' }}
-                onClick={() => {
-                  showToast("Report logged. Thank you!");
-                  setIsMoreMenuOpen(false);
-                }}
-              >
-                <div className="sidebar-icon" style={{ width: '20px', height: '20px' }}>
-                  <i className="bi bi-exclamation-circle" style={{ fontSize: '16px' }}></i>
-                </div>
-                <span>Report a problem</span>
-              </button>
-
-              <hr style={{ borderColor: 'var(--border-subtle)', margin: '4px 0' }} />
-
-              <button
-                className="sidebar-item"
-                style={{ width: '100%', fontSize: '13.5px', padding: '10px 12px' }}
-                onClick={() => {
-                  logout();
-                  navigate('/login');
-                }}
-              >
-                <span>Log out</span>
-              </button>
+            <div className="desktop-more-menu">
+              {renderMoreMenuItems(false)}
             </div>
           )}
 
@@ -260,6 +282,18 @@ export function Sidebar() {
         </div>
       </aside>
 
+      {/* Mobile More Popup Menu (rendered outside hidden .sidebar) */}
+      {isMoreMenuOpen && (
+        <div
+          ref={mobileMoreMenuRef}
+          className="mobile-more-menu"
+          role="menu"
+          aria-label="More options"
+        >
+          {renderMoreMenuItems(true)}
+        </div>
+      )}
+
       {/* Mobile Bottom Navigation Bar */}
       <nav
         className="mobile-bottom-nav"
@@ -269,28 +303,31 @@ export function Sidebar() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: '52px',
+          width: '100%',
+          maxWidth: '100%',
+          boxSizing: 'border-box',
+          height: 'calc(52px + env(safe-area-inset-bottom, 0px))',
           backgroundColor: 'var(--bg-primary)',
           borderTop: '1px solid var(--border-color)',
           zIndex: 100,
           justifyContent: 'space-around',
           alignItems: 'center',
-          padding: '0 12px'
+          padding: '0 8px env(safe-area-inset-bottom, 0px)'
         }}
       >
-        <button onClick={() => navigate('/')}>
+        <button type="button" aria-label="Home" onClick={() => navigate('/')}>
           <HomeIcon filled={isHome} size={24} />
         </button>
-        <button onClick={() => navigate('/explore')}>
+        <button type="button" aria-label="Explore" onClick={() => navigate('/explore')}>
           <ExploreIcon filled={isExplore} size={24} />
         </button>
-        <button onClick={() => setIsCreateModalOpen(true)}>
+        <button type="button" aria-label="Create" onClick={() => setIsCreateModalOpen(true)}>
           <CreateIcon size={24} />
         </button>
-        <button onClick={() => showToast("Reels preview")}>
+        <button type="button" aria-label="Reels" onClick={() => showToast("Reels preview")}>
           <ReelsIcon size={24} />
         </button>
-        <button onClick={() => navigate('/profile')}>
+        <button type="button" aria-label="Profile" onClick={() => navigate('/profile')}>
           {profile?.profilePic ? (
             <img
               src={profile.profilePic}
@@ -313,6 +350,16 @@ export function Sidebar() {
               <i className="bi bi-person-fill" style={{ fontSize: '12px' }}></i>
             </div>
           )}
+        </button>
+        <button
+          ref={mobileMoreTriggerRef}
+          type="button"
+          aria-label="More options"
+          aria-expanded={isMoreMenuOpen}
+          title="More"
+          onClick={() => setIsMoreMenuOpen(prev => !prev)}
+        >
+          <MenuIcon size={22} />
         </button>
       </nav>
     </>

@@ -46,6 +46,10 @@ export const authService = {
   sendForgotPasswordOtp: (data) => apiClient.post('/auth/forgot-password/send-otp', data),
   resetPassword: (data) => apiClient.post('/auth/forgot-password/reset', data),
   getMe: () => apiClient.get('/auth/me'),
+  uploadRegistrationAvatar: (formData) =>
+    apiClient.post('/auth/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
 };
 
 export const postService = {

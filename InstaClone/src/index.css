@@ -80,9 +80,22 @@
   box-sizing: border-box;
 }
 
+html {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  max-width: 100%;
+}
+
 body {
   margin: 0;
   padding: 0;
+  overflow-x: clip;
+  max-width: 100%;
+  min-height: 100%;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   background-color: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-family);
@@ -90,8 +103,13 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+#root {
+  min-height: 100vh;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 a {
@@ -108,6 +126,20 @@ button {
   border: none;
   background: none;
   padding: 0;
+}
+
+a,
+button,
+input,
+textarea,
+select,
+label,
+[role="button"],
+.sidebar-item,
+.story-item,
+.action-btn,
+.grid-post-item {
+  touch-action: manipulation;
 }
 
 /* Custom sleek scrollbar */
@@ -130,6 +162,7 @@ button {
 .app-container {
   display: flex;
   min-height: 100vh;
+  overflow-x: clip;
   background-color: transparent;
   position: relative;
   z-index: 1;
@@ -137,6 +170,7 @@ button {
 
 .main-content {
   flex: 1;
+  min-width: 0;
   margin-left: var(--sidebar-width);
   min-height: 100vh;
   display: flex;
@@ -151,12 +185,14 @@ button {
   justify-content: center;
   gap: 64px;
   width: 100%;
+  min-width: 0;
   max-width: 980px;
   padding: 24px 16px;
 }
 
 .feed-column {
   width: 100%;
+  min-width: 0;
   max-width: 470px;
   display: flex;
   flex-direction: column;
@@ -307,6 +343,64 @@ button {
   gap: 6px;
 }
 
+.desktop-more-menu {
+  position: absolute;
+  bottom: 56px;
+  left: 4px;
+  width: 240px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  box-shadow: var(--popover-shadow);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 200;
+  animation: scaleIn 0.15s ease-out;
+}
+
+.mobile-more-menu {
+  display: none;
+  position: fixed;
+  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  right: 12px;
+  width: 240px;
+  max-width: calc(100vw - 24px);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  box-shadow: var(--popover-shadow);
+  padding: 8px;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 250;
+  animation: scaleIn 0.15s ease-out;
+}
+
+.desktop-more-menu .sidebar-item,
+.mobile-more-menu .sidebar-item {
+  width: 100%;
+  font-size: 13.5px;
+  padding: 10px 12px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+}
+
+.mobile-bottom-nav button {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  touch-action: manipulation;
+}
+
 /* =========================================================
    STORIES TRAY
    ========================================================= */
@@ -326,6 +420,8 @@ button {
   display: flex;
   gap: 16px;
   overflow-x: auto;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
   scrollbar-width: none; /* Firefox */
   padding: 4px 4px;
@@ -400,6 +496,11 @@ button {
   justify-content: center;
   font-size: 13px;
   font-weight: bold;
+  z-index: 10;
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 0;
+  line-height: 1;
 }
 
 .story-username {
@@ -451,7 +552,9 @@ button {
   overflow: hidden;
   position: relative;
   box-shadow: var(--card-shadow);
-  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 580px;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
   animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -938,8 +1041,8 @@ button {
 }
 
 .profile-avatar-ring {
-  width: 160px;
-  height: 160px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   padding: 4px;
   background: var(--story-gradient);
@@ -1030,6 +1133,8 @@ button {
   gap: 28px;
   margin-bottom: 44px;
   overflow-x: auto;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 8px;
 }
 .highlight-item {
@@ -1114,6 +1219,8 @@ button {
   overflow: hidden;
   border-radius: 12px;
   box-shadow: var(--card-shadow);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 .grid-post-item:hover {
@@ -1481,19 +1588,22 @@ button {
    AUTH PAGE (MODERN WHITE & BLUE)
    ========================================================= */
 [data-theme="light"] .sidebar {
-  background-color: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 [data-theme="light"] .stories-container,
 [data-theme="light"] .post-card,
-[data-theme="light"] .suggestions-panel,
+[data-theme="light"] .suggestions-panel {
+  background-color: var(--bg-card);
+}
+
 [data-theme="light"] .auth-main-card,
 [data-theme="light"] .modal-card {
-  background-color: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 [data-theme="light"] .auth-page-wrapper {
@@ -1569,18 +1679,31 @@ button {
   .story-viewer-nav-btn.next {
     right: 8px;
   }
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 @media (max-width: 576px) {
   .sidebar {
     display: none;
   }
+  .desktop-more-menu {
+    display: none !important;
+  }
   .main-content {
     margin-left: 0;
-    padding-bottom: 60px;
+    width: 100%;
+    min-width: 0;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
   .mobile-bottom-nav {
     display: flex !important;
+  }
+  .mobile-more-menu {
+    display: flex;
   }
   .stories-container,
   .post-card {
